@@ -81,10 +81,21 @@ async def get_current_user(
         and hmac.compare_digest(token, settings.DEV_AUTH_TOKEN)
     ):
         # The local bypass is deliberately explicit and must never be enabled in production.
+        if not settings.DEV_AUTH_ORG_ID:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="DEV_AUTH_ORG_ID must be configured for local development bypass.",
+            )
+        if not hmac.compare_digest(x_org_id, settings.DEV_AUTH_ORG_ID):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="The requested organization is not the configured development organization.",
+            )
         if settings.has_configured_database:
             canonical_org_id = await _verify_org_membership(DEV_USER_ID, x_org_id)
         else:
-            canonical_org_id = x_org_id
+            # No database means this mode is a local-only mock and must not be used with real data.
+            canonical_org_id = settings.DEV_AUTH_ORG_ID
         return AuthenticatedUser(
             user_id=DEV_USER_ID,
             email="dev@local.test",
