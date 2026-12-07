@@ -1,7 +1,7 @@
 [project]
 name = "ai-agency-starter-api"
 version = "0.1.0"
-description = "FastAPI + LangGraph multi-tenant agent backend"
+description = "FastAPI + LangGraph backend for the AI Agency Starter"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115.0",
@@ -15,6 +15,7 @@ dependencies = [
     "psycopg[binary]>=3.2.0",
     "psycopg-pool>=3.2.0",
     "python-dotenv>=1.0.0",
+    "PyYAML>=6.0.2",
 ]
 
 [build-system]

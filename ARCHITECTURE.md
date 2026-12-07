@@ -1,116 +1,164 @@
-# AI Agency Starter Kit — Master System Architecture
+# AI Agency Starter — Architecture
 
-## 1. Purpose & Reuse Model
-This repository (`ai-agency-starter`) is a multi-tenant foundation for custom B2B AI agents and SaaS applications.
+## 1. Product purpose
 
-- **80% Reusable Plumbing (KEEP UNTOUCHED):**
-  - `apps/api/app/core/` (Auth, JWT validation, environment settings)
-  - `apps/api/app/api/v1/stream.py` (SSE real-time streaming & HITL resume endpoints)
-  - `apps/web/src/hooks/useAgentStream.ts` (Frontend SSE stream & interrupt state hook)
-  - `apps/web/src/lib/` (Supabase client & authenticated API headers)
-  - `supabase/migrations/001_multi_tenant_schema.sql` & `002_persistent_checkpoint.sql`
-- **20% Domain Logic (CUSTOMIZE PER PROJECT):**
-  1. New PostgreSQL tables in `supabase/migrations/003_<domain>.sql` (always include `org_id` + RLS).
-  2. Domain tools in `apps/api/app/tools/<domain>_tools.py`.
-  3. Multi-agent workflow & Human-in-the-Loop (HITL) gates in `apps/api/app/agents/custom_graph.py`.
-  4. Domain approval UI & workspace views in `apps/web/src/components/hitl-card.tsx` and `apps/web/src/app/(dashboard)/[orgSlug]/`.
+AI Agency Starter is the internal operating and software-development foundation for an AI and software agency.
 
----
+It supports two connected capabilities:
 
-## 2. Exact Repository Directory Tree
+1. **Agency Operations Platform:** the agency's internal application for client records, projects, requirements, tasks, team assignments, delivery tracking and deployment inventory.
+2. **Reusable Development Foundation:** shared infrastructure and optional solution modules used by developers to build web, mobile, AI, automation, data and API solutions for clients.
 
-    ai-agency-starter/
-    ├── apps/
-    │   ├── api/                                  # Python 3.12 + FastAPI + LangGraph Backend
-    │   │   ├── app/
-    │   │   │   ├── agents/
-    │   │   │   │   ├── checkpointer.py           # AsyncPostgresSaver / MemorySaver lifecycle
-    │   │   │   │   ├── custom_graph.py           # [CUSTOMIZE] Multi-agent nodes & interrupt_before gate
-    │   │   │   │   └── state.py                  # TypedDict AgentState (messages, org_id, proposed_action)
-    │   │   │   ├── api/
-    │   │   │   │   └── v1/
-    │   │   │   │       └── stream.py             # POST /stream (SSE) & POST /resume endpoints
-    │   │   │   ├── core/
-    │   │   │   │   ├── config.py                 # Pydantic BaseSettings environment loader
-    │   │   │   │   └── security.py               # Supabase JWT verification + X-Org-Id guard
-    │   │   │   ├── tools/                        # [CUSTOMIZE] Domain Python / FastMCP tool functions
-    │   │   │   │   └── __init__.py
-    │   │   │   └── main.py                       # FastAPI entrypoint, CORS, /health
-    │   │   ├── .env                              # Local backend secrets (gitignored)
-    │   │   ├── Dockerfile
-    │   │   ├── pyproject.toml                    # Pinned core Python dependencies
-    │   │   └── requirements.txt                  # Frozen lockfile (pip freeze)
-    │   └── web/                                  # Next.js 16 + React 19 + Tailwind CSS v4 Frontend
-    │       ├── src/
-    │       │   ├── app/
-    │       │   │   ├── (auth)/
-    │       │   │   │   └── login/
-    │       │   │   │       └── page.tsx          # Supabase Auth sign-in screen
-    │       │   │   ├── (dashboard)/
-    │       │   │   │   └── [orgSlug]/
-    │       │   │   │       ├── approvals/        # Pending HITL approval queue
-    │       │   │   │       └── chat/
-    │       │   │   │           └── page.tsx      # Multi-Agent Command Center
-    │       │   │   ├── globals.css
-    │       │   │   ├── layout.tsx
-    │       │   │   └── page.tsx
-    │       │   ├── components/
-    │       │   │   ├── hitl-card.tsx             # [CUSTOMIZE] Human Approve/Edit/Reject card
-    │       │   │   └── stream-view.tsx           # Prompt input & live SSE output UI
-    │       │   ├── hooks/
-    │       │   │   └── useAgentStream.ts         # SSE ReadableStream parser & interrupt state
-    │       │   └── lib/
-    │       │       ├── api.ts                    # Authenticated fetch wrapper (Bearer JWT + X-Org-Id)
-    │       │       └── supabase.ts               # Browser Supabase SSR client
-    │       ├── .env.local                        # Local frontend secrets (gitignored)
-    │       ├── AGENTS.md
-    │       ├── Dockerfile
-    │       ├── next-env.d.ts
-    │       ├── package.json
-    │       ├── package-lock.json
-    │       ├── postcss.config.mjs
-    │       └── tsconfig.json
-    ├── supabase/
-    │   └── migrations/
-    │       ├── 001_multi_tenant_schema.sql       # Organizations, members & Row-Level Security (RLS)
-    │       └── 002_persistent_checkpoint.sql     # LangGraph thread checkpoints & audit tables
-    ├── ARCHITECTURE.md
-    ├── SIMPLE_GUIDE.md
-    ├── docker-compose.yml
-    └── starter_kit_commands_setup_reference.md
+This is not an AI-agent-only product and is not a shared SaaS deployment for all clients.
 
----
+## 2. Locked architecture decisions
 
-## 3. End-to-End Request & HITL Data Flow
+- Every client application is independently deployed by default.
+- Each client deployment has its own application environment, credentials and database project.
+- Client users access their own client application.
+- Agency staff use a separate internal operations application.
+- Agency support access to client environments must be explicitly granted, scoped and audited.
+- AI capabilities are optional. A conventional web application must not require LangGraph.
+- Existing FastAPI, Next.js, Supabase and LangGraph code is retained where it is sound; migration is incremental.
+- The starter repository is the source of reusable code. Client applications are created in separate repositories and do not automatically inherit future starter changes.
 
-1. **Frontend Request (`apps/web/src/lib/api.ts` & `useAgentStream.ts`):**
-   - Attaches `Authorization: Bearer <token>` and `X-Org-Id: <orgSlug>`.
-   - Opens a `POST /api/v1/stream` connection via `fetch` `ReadableStream`.
-2. **Backend Security Gate (`apps/api/app/core/security.py`):**
-   - Validates the JWT signature against `SUPABASE_JWT_SECRET` and extracts `user_id` and `org_id`.
-3. **LangGraph Execution & Checkpoint (`apps/api/app/agents/custom_graph.py`):**
-   - Runs domain reasoning and read-only tools scoped by `org_id`.
-   - Saves execution state to PostgreSQL (`thread_id` + `org_id`).
-   - Pauses before mutating actions via `interrupt_before=["approval_gate"]` and emits an SSE `interrupt` payload.
-4. **Human-in-the-Loop Approval (`apps/web/src/components/hitl-card.tsx`):**
-   - Renders the drafted action payload for human inspection or inline editing.
-   - Clicking **Approve & Run** sends `POST /api/v1/resume` with `decision="approve"` and any edited `overrides`.
-   - LangGraph resumes from the saved checkpoint and executes the final write action.
+## 3. Target architecture layers
 
----
+### Layer 1 — Agency Operations
 
-## 4. Coding & Architecture Rules for IDE Agents
+Internal-only capabilities:
+- Client profiles and contacts.
+- Project records, proposals and scope.
+- Requirements, PRDs and approval status.
+- Tasks, milestones, owners and deadlines.
+- Team assignments and project activity.
+- Deployment inventory, environments and maintenance records.
+- Usage and cost reporting where reliable provider data is available.
 
-- **Frontend (`apps/web`):**
-  - Always include `"use client";` at the top of components using React hooks or DOM events.
-  - Use `SyntheticEvent<HTMLFormElement>` instead of deprecated `React.FormEvent`.
-  - Use Tailwind CSS v4 utilities (`@import "tailwindcss";` in `globals.css`).
-  - Route all backend requests through `src/lib/api.ts`.
-- **Backend (`apps/api`):**
-  - Protect every route with `Depends(get_current_user)` and pass `org_id` into all database queries and tools.
-  - Route all side-effect actions (bookings, emails, payments, database mutations) through `interrupt_before=["approval_gate"]`.
-- **Database (`supabase`):**
-  - Every new table in `003_*.sql` must include `org_id UUID NOT NULL REFERENCES organizations(id)` and Row-Level Security policies matching `001_multi_tenant_schema.sql`.
-- **Hardware & Dependency Discipline (8 GB RAM):**
-  - Keep dependencies minimal; never install heavy local ML models.
-  - Pin every added Python package in `apps/api/requirements.txt` (`pip freeze > requirements.txt`) and every frontend package in `apps/web/package.json`
+This application is separate from the client-facing applications. Do not expose internal agency records to client users by default.
+
+### Layer 2 — Shared Core
+
+Reusable infrastructure:
+- Configuration and environment management.
+- Authentication and authorization interfaces.
+- API conventions and request/response contracts.
+- Database access utilities and migrations.
+- Logging, audit events and error handling.
+- Health checks, observability and deployment utilities.
+
+### Layer 3 — AI Infrastructure
+
+Optional shared AI capabilities:
+- Model-provider adapters.
+- Agent runtime and tool interfaces.
+- Retrieval-augmented generation (RAG).
+- Workflow orchestration.
+- Human-in-the-loop approvals.
+- Streaming and checkpoint persistence.
+- AI usage and cost instrumentation.
+
+### Layer 4 — Solution Modules
+
+Optional capabilities selected per project:
+- Web applications.
+- Mobile applications.
+- AI-powered applications.
+- AI agents and multi-agent workflows.
+- Business process automation.
+- Data science and machine learning.
+- Data engineering.
+- APIs and third-party integrations.
+
+A project should include only the modules it needs.
+
+### Layer 5 — Project Templates
+
+Tested starting points assembled from the shared core and selected modules:
+- General web application.
+- AI chatbot / RAG application.
+- Agent workflow.
+- Business automation.
+- Machine-learning service.
+- API service.
+
+### Layer 6 — Independent Client Deployments
+
+Each client project receives its own:
+- Source repository.
+- Frontend and backend deployment.
+- Database project and migrations.
+- Environment variables and secrets.
+- Authentication configuration.
+- Monitoring and release lifecycle.
+
+## 4. Current repository mapping
+
+The repository currently contains:
+
+- `apps/api`: FastAPI backend, authentication, LangGraph runtime and streaming endpoints.
+- `apps/web`: Next.js frontend, chat, streaming and approval UI.
+- `supabase/migrations`: organization membership and checkpoint-related SQL.
+- `ARCHITECTURE.md` and `NEW_PROJECT_PLAYBOOK.md`: existing implementation documentation.
+- `project/project.example.yaml`: new example manifest for independent client projects.
+- `scripts/validate_project.py`: new project manifest validator.
+- `tests/test_project_config.py`: initial manifest validation tests.
+- `docs/IMPLEMENTATION_ROADMAP.md`: phased delivery plan.
+
+The Agency Operations application, modular solution packages and project generator are target capabilities; they are not yet implemented. Do not treat planned directories as existing functionality.
+
+## 5. Project manifest contract
+
+Each generated client application should copy `project/project.example.yaml` to `project/project.yaml`.
+
+The manifest describes:
+- Project identity.
+- Independent deployment mode and environment.
+- Client-user and explicitly approved agency-support access.
+- Security requirements.
+- Enabled solution modules.
+- Optional AI provider configuration.
+- Integration identifiers.
+
+Never put secrets, tokens, passwords or database URLs in YAML. Use environment variables or a secrets manager.
+
+Validate the manifest before project initialization:
+
+```bash
+python scripts/validate_project.py
+python -m unittest tests.test_project_config -v
+```
+
+## 6. Security and tenant boundaries
+
+Independent client deployments are the primary isolation boundary. Organization/workspace isolation may still be used inside a single deployment when a client has multiple departments or workspaces.
+
+Every protected API request must:
+1. Authenticate the caller.
+2. Resolve the requested organization/workspace.
+3. Verify membership and role.
+4. Authorize the requested operation.
+5. Scope database queries and agent execution to the verified identity and organization.
+
+A client-supplied organization header is a selector, not proof of membership. Conversation IDs and LangGraph thread IDs are not authorization credentials. Verify ownership before reading, streaming, listing or resuming checkpoints.
+
+All mutating agent actions require server-side authorization, validated approval data and duplicate-execution protection. RLS policies must be tested for both allowed and denied access. Agency support access must not become an implicit global bypass.
+
+## 7. Implementation order
+
+1. Stabilize authentication, authorization, RLS and conversation ownership.
+2. Verify LangGraph tool execution, checkpoint persistence and approval lifecycle.
+3. Improve SSE handling and frontend approval synchronization.
+4. Establish shared contracts, project configuration and integration interfaces.
+5. Build the Agency Operations application.
+6. Add optional solution modules and project templates.
+7. Implement project generation, CI/CD and independent client deployment workflows.
+
+## 8. Repository change policy
+
+- Work on feature branches; do not experiment directly on `main`.
+- Preserve existing functionality and make small reviewable changes.
+- Do not create empty placeholder packages just to match a proposed folder tree.
+- Update documentation whenever actual behavior changes.
+- Run relevant tests and security checks before merging.
+- Do not claim production readiness until the release gates in `docs/IMPLEMENTATION_ROADMAP.md` pass.
