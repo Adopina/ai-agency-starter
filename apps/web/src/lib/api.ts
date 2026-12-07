@@ -46,3 +46,25 @@ export async function fetchStreamResponse(
 
     return response;
 }
+
+export interface PendingApproval {
+    thread_id: string;
+    awaits: string[];
+    draft: Record<string, unknown>;
+}
+
+export async function fetchPendingApprovals(orgId: string): Promise<PendingApproval[]> {
+    const headers = await getAuthHeaders(orgId);
+    const response = await fetch(`${API_BASE_URL}/approvals`, {
+        method: "GET",
+        headers,
+    });
+
+    if (!response.ok) {
+        const errText = await response.text();
+        throw new Error(`API Error (${response.status}): ${errText}`);
+    }
+
+    const data = (await response.json()) as { approvals?: PendingApproval[] };
+    return data.approvals ?? [];
+}

@@ -9,16 +9,11 @@ from app.core.config import settings
 _pool: AsyncConnectionPool | None = None
 
 
-def _has_configured_database() -> bool:
-    url = settings.DATABASE_URL.strip()
-    return bool(url) and "your-project-id" not in url
-
-
 @lru_cache
 def get_checkpointer() -> BaseCheckpointSaver:
     """Return a Postgres checkpointer when DATABASE_URL is configured, else MemorySaver."""
     global _pool
-    if _has_configured_database():
+    if settings.has_configured_database:
         _pool = AsyncConnectionPool(
             conninfo=settings.DATABASE_URL,
             max_size=10,

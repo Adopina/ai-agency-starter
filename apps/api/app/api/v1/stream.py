@@ -3,7 +3,8 @@ import asyncio
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
-from app.core.security import get_current_organization, AuthenticatedUser
+from app.core.security import get_current_organization
+from app.agents.checkpointer import get_checkpointer
 from app.agents.custom_graph import get_graph_executor
 
 router = APIRouter()
@@ -108,3 +109,40 @@ async def resume_agent_flow(
             yield f"event: error\ndata: {json.dumps({'error': str(e)})}\n\n"
 
     return StreamingResponse(resume_generator(), media_type="text/event-stream")
+
+
+@router.get("/approvals")
+async def list_pending_approvals(
+    current_org: str = Depends(get_current_organization),
+):
+    """List paused LangGraph threads awaiting human approval in this organization."""
+    graph = get_graph_executor()
+    checkpointer = get_checkpointer()
+    seen_threads: set[str] = set()
+    pending: list[dict] = []
+
+    async for checkpoint_tuple in checkpointer.alist(None):
+        cfg = checkpoint_tuple.config.get("configurable", {})
+        thread_id = cfg.get("thread_id")
+        checkpoint_ns = cfg.get("checkpoint_ns", "")
+        metadata = checkpoint_tuple.metadata or {}
+
+        if not thread_id or checkpoint_ns != "" or thread_id in seen_threads:
+            continue
+        if metadata.get("org_id") != current_org:
+            continue
+
+        seen_threads.add(thread_id)
+        state = await graph.aget_state(
+            {"configurable": {"thread_id": thread_id, "org_id": current_org}}
+        )
+        if state.next:
+            pending.append(
+                {
+                    "thread_id": thread_id,
+                    "awaits": list(state.next),
+                    "draft": state.values.get("draft") or {},
+                }
+            )
+
+    return {"approvals": pending}
