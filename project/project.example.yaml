@@ -1,0 +1,30 @@
+schema_version: 1
+
+project:
+  name: Example Client Application
+  slug: example-client
+  description: Replace this with the approved client project description.
+
+deployment:
+  mode: independent
+  environment: development
+
+access:
+  client_users: true
+  agency_support_access: false
+
+security:
+  authentication_required: true
+  development_bypass: false
+  organization_isolation: true
+
+modules:
+  - web_applications
+  - api_integrations
+
+ai:
+  enabled: false
+  provider: null
+  model: null
+
+integrations: []
