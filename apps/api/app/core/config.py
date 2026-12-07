@@ -1,4 +1,5 @@
 from functools import lru_cache
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -11,6 +12,8 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-2.5-flash"
     ENVIRONMENT: str = "development"
+    ALLOW_DEV_AUTH_BYPASS: bool = False
+    DEV_AUTH_TOKEN: str = ""
     ALLOWED_ORIGINS: list[str] = ["http://localhost:3000"]
     LANGFUSE_PUBLIC_KEY: str = ""
     LANGFUSE_SECRET_KEY: str = ""
