@@ -112,8 +112,13 @@ def validate_project_config(data: Any) -> list[str]:
     if isinstance(ai, dict):
         if not _is_bool(ai.get("enabled")):
             errors.append("ai.enabled must be true or false.")
+        valid_module_names = (
+            [module for module in modules if isinstance(module, str)]
+            if isinstance(modules, list)
+            else []
+        )
         if ai.get("enabled") is True and not (
-            {"ai_applications", "ai_agents"} & set(modules if isinstance(modules, list) else [])
+            {"ai_applications", "ai_agents"} & set(valid_module_names)
         ):
             errors.append("Enable ai_applications or ai_agents in modules when ai.enabled is true.")
     elif "ai" in data:
