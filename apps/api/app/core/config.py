@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     ALLOW_DEV_AUTH_BYPASS: bool = False
     DEV_AUTH_TOKEN: str = ""
+    DEV_AUTH_ORG_ID: str = ""
     ALLOWED_ORIGINS: list[str] = ["http://localhost:3000"]
     LANGFUSE_PUBLIC_KEY: str = ""
     LANGFUSE_SECRET_KEY: str = ""
