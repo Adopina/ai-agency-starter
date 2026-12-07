@@ -1,0 +1,33 @@
+(
+  echo === REPOSITORY TREE & TRACKED FILES ===
+  git ls-files
+  echo.
+  for %%f in (
+    .gitignore
+    ARCHITECTURE.md
+    HOW_IT_WORKS.md
+    NEW_PROJECT_PLAYBOOK.md
+    apps\api\pyproject.toml
+    apps\api\Dockerfile
+    apps\api\app\main.py
+    apps\api\app\core\config.py
+    apps\api\app\core\security.py
+    apps\api\app\api\v1\stream.py
+    apps\api\app\agents\state.py
+    apps\api\app\agents\checkpointer.py
+    apps\api\app\agents\custom_graph.py
+    apps\web\package.json
+    apps\web\src\lib\api.ts
+    apps\web\src\lib\supabase.ts
+    apps\web\src\hooks\useAgentStream.ts
+    apps\web\src\components\stream-view.tsx
+    apps\web\src\components\hitl-card.tsx
+    apps\web\src\app\(dashboard)\[orgSlug]\chat\page.tsx
+    supabase\migrations\001_multi_tenant_schema.sql
+    supabase\migrations\002_persistent_checkpoint.sql
+  ) do (
+    echo.
+    echo ==================== %%f ====================
+    if exist "%%f" (type "%%f") else (echo [MISSING FILE])
+  )
+) > audit_bundle.txt
